@@ -1,0 +1,12 @@
+{
+    "files.exclude": {
+        "**/._*": true,
+        "**/__pycache__": true,
+        "**/.fseventsd": true,
+        "**/.Spotlight-V100": true,
+        "**/.metadata_never_index": true,
+        "**/.Trash*": true,
+        "**/.DS_Store": true,
+        "**/boot_out.txt": true
+    }
+}

@@ -1,0 +1,25 @@
+# macOS metadata
+.DS_Store
+._*
+.fseventsd/
+.Spotlight-V100/
+.Trash*
+.metadata*
+
+# Python generated files
+__pycache__/
+*.pyc
+.venv/
+
+# CircuitPython generated files
+boot_out.txt
+
+# Credentials and secrets
+settings.toml
+.env
+secrets.py
+
+# Experimental data
+sd/
+logs/
+data/
