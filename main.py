@@ -14,6 +14,7 @@ from core.scheduler import PeriodicTimer
 
 # Controllers
 from controllers.display_controller import DisplayController
+from controllers.mixer_controller import MixerController
 
 # Services
 from services.fermentation import Fermentation
@@ -38,6 +39,10 @@ def main():
     display = DisplayController(
         hardware.display
     )
+
+    mixer = None
+    if config.MIXER_ENABLED:
+        mixer = MixerController(hardware.mixer_motor, hardware.ina, state)
 
     sensors = SensorManager(
         hardware,
@@ -81,6 +86,10 @@ def main():
         print("# G = Feeding finished")
         print("# P = Print profile")
 
+    if mixer is not None and config.MIXER_MANUAL_CONTROL:
+        print("# M = Start mixer; X = Stop mixer")
+        print("# Low-voltage retries enabled; serious faults latch")
+
     print(
         "elapsed_s,"
         "distance_mm,"
@@ -107,9 +116,11 @@ def main():
             # MANUAL FEEDING CONTROLS
             # ----------------------------------
 
-            if config.CYCLE_MANUAL_CONTROL:
+            if config.CYCLE_MANUAL_CONTROL or mixer is not None:
+                handle_serial_commands(cycles, mixer)
 
-                handle_serial_commands(cycles)
+            if mixer is not None:
+                mixer.update(time.monotonic())
 
             # ----------------------------------
             # SENSOR MANAGEMENT
@@ -117,7 +128,11 @@ def main():
 
             now = time.monotonic()
 
-            new_measurement = sensors.update(now)
+            # Avoid measuring a moving starter surface. The mixer refuses
+            # to start during an existing ToF batch, so no batch is abandoned.
+            new_measurement = False
+            if not state.motor_running:
+                new_measurement = sensors.update(now)
 
             # ----------------------------------
             # FERMENTATION ANALYSIS
@@ -147,6 +162,9 @@ def main():
 
                 display.update(state, now)
 
+                if mixer is not None:
+                    mixer.update(time.monotonic())
+
                 if display_timer.ready(now):
 
                     display_timer.advance(now)
@@ -155,16 +173,20 @@ def main():
 
     finally:
 
-        state.mode = "STOPPED"
-
-        print("# Mandy Prime stopped")
+        try:
+            if mixer is not None and mixer.is_busy:
+                mixer.stop()
+        finally:
+            hardware.stop_motors()
+            state.mode = "STOPPED"
+            print("# Mandy Prime stopped")
 
 
 # ==============================================
 # MANUAL SERIAL COMMANDS
 # ==============================================
 
-def handle_serial_commands(cycles):
+def handle_serial_commands(cycles, mixer=None):
 
     if not supervisor.runtime.serial_bytes_available:
         return
@@ -172,6 +194,21 @@ def handle_serial_commands(cycles):
     command = sys.stdin.read(1).lower()
 
     now = time.monotonic()
+
+    if mixer is not None:
+        # Stop is always accepted. Avoid long serial commands during mixing.
+        if command == "x":
+            if mixer.is_busy:
+                mixer.stop()
+            return
+        if mixer.is_busy:
+            return
+        if command == "m" and config.MIXER_MANUAL_CONTROL:
+            mixer.start()
+            return
+
+    if not config.CYCLE_MANUAL_CONTROL:
+        return
 
     if command == "f":
 

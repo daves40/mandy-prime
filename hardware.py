@@ -11,6 +11,26 @@ class Hardware:
         # Shared STEMMA QT I2C bus
         self.i2c = board.STEMMA_I2C()
 
+        # Initialize and stop all motor outputs before sensor initialization.
+        self.motors = []
+        self.mixer_motor = None
+        self.ina = None
+        if config.MIXER_ENABLED:
+            from adafruit_motorkit import MotorKit
+            from adafruit_ina219 import INA219
+
+            self.motor_kit = MotorKit(
+                i2c=self.i2c, address=config.MOTOR_I2C_ADDRESS
+            )
+            for name in ("motor1", "motor2", "motor3", "motor4"):
+                motor = getattr(self.motor_kit, name)
+                self.motors.append(motor)
+                motor.throttle = None
+            self.mixer_motor = self.motors[2]
+            self.ina = INA219(self.i2c, addr=config.INA219_I2C_ADDRESS)
+            self.ina.set_calibration_32V_2A()
+            print("# Motor FeatherWing and INA219 initialized")
+
         # Initialize VL53L4CD ToF sensor
         self.tof = adafruit_vl53l4cd.VL53L4CD(
             self.i2c,
@@ -36,3 +56,15 @@ class Hardware:
         print("# Timing budget:", self.tof.timing_budget)
         print("# TFT width:", self.display.width)
         print("# TFT height:", self.display.height)
+
+    def stop_motors(self):
+        """Try each motor even if an earlier stop command failed."""
+        failed = []
+        for index, motor in enumerate(self.motors):
+            try:
+                motor.throttle = None
+            except Exception:
+                failed.append(index + 1)
+        if failed:
+            print("# CUT MOTOR POWER NOW: stop failed M", failed)
+            raise RuntimeError("Motor stop failed")

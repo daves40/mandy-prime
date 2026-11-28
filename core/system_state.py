@@ -88,7 +88,18 @@ class SystemState:
         # MOTOR STATUS
         # ==========================================
 
+        # Reserved while a motor job is active, including retry cooldown.
         self.motor_running = False
+        self.mixer_status = "IDLE"
+        self.mixer_throttle = 0.0
+        self.mixer_elapsed_s = 0.0
+        self.mixer_remaining_s = 0.0
+        self.mixer_current_ma = None
+        self.mixer_bus_v = None
+        self.mixer_peak_ma = 0.0
+        self.mixer_retry_count = 0
+        self.mixer_retry_wait_s = 0.0
+        self.mixer_error = None
 
         # ==========================================
         # SAFETY STATUS

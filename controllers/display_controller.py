@@ -62,7 +62,16 @@ class DisplayController:
             "Next sample: --", 5, 122
         )
 
+        # Separate motor screen, leaving fermentation labels unchanged.
+        self.motor_screen = displayio.Group()
+        self.motor_title = self.create_label("MIXER", 5, 14, scale=2, group=self.motor_screen)
+        self.motor_line1 = self.create_label("", 5, 41, group=self.motor_screen)
+        self.motor_line2 = self.create_label("", 5, 59, group=self.motor_screen)
+        self.motor_line3 = self.create_label("", 5, 77, group=self.motor_screen)
+        self.motor_line4 = self.create_label("", 5, 95, group=self.motor_screen)
+        self.motor_line5 = self.create_label("", 5, 118, group=self.motor_screen)
         self.display.root_group = self.screen
+        self.motor_view = False
 
 
     # ==========================================
@@ -71,7 +80,7 @@ class DisplayController:
 
     def create_label(
         self, text, x, y,
-        color=0xFFFFFF, scale=1
+        color=0xFFFFFF, scale=1, group=None
     ):
 
         item = label.Label(
@@ -83,7 +92,7 @@ class DisplayController:
             y=y
         )
 
-        self.screen.append(item)
+        (self.screen if group is None else group).append(item)
 
         return item
 
@@ -94,11 +103,56 @@ class DisplayController:
 
     def update(self, state, now):
 
+        status = state.mixer_status
+        show_motor = status in ("RUNNING", "RETRY WAIT", "RECOVERY CHECK", "FAULT", "STOP FAILED")
+        if show_motor:
+            self.update_motor(state)
+            if not self.motor_view:
+                self.display.root_group = self.motor_screen
+                self.motor_view = True
+            return
+        if self.motor_view:
+            self.display.root_group = self.screen
+            self.motor_view = False
+
         self.update_height(state)
         self.update_growth(state)
         self.update_prediction(state)
         self.update_model_status(state)
         self.update_sampling_status(state, now)
+
+
+    def update_motor(self, state):
+        status = state.mixer_status
+        current = state.mixer_current_ma
+        bus = state.mixer_bus_v
+        current_text = "--" if current is None else "{:.0f}".format(current)
+        bus_text = "--" if bus is None else "{:.2f}".format(bus)
+        self.motor_line2.text = "I: {}mA V: {}V".format(current_text, bus_text)
+        self.motor_line3.text = "Peak: {:.0f}mA | Left: {:.1f}s".format(
+            state.mixer_peak_ma, state.mixer_remaining_s)
+        self.motor_line4.text = (state.mixer_error or "")[:37]
+        if status in ("FAULT", "STOP FAILED"):
+            self.motor_title.text = "MOTOR ERROR"
+            self.motor_title.color = self.RED
+            self.motor_line1.text = "Mixer fault latched"
+            self.motor_line5.text = "CUT POWER NOW" if status == "STOP FAILED" else "Inspect before restarting"
+            self.motor_line5.color = self.RED
+        elif status in ("RETRY WAIT", "RECOVERY CHECK"):
+            self.motor_title.text = "MOTOR RETRY"
+            self.motor_title.color = self.YELLOW
+            self.motor_line1.text = "Retry {}/{}: {}".format(
+                state.mixer_retry_count, config.MIXER_MAX_RETRIES,
+                "wait {:.1f}s".format(state.mixer_retry_wait_s) if status == "RETRY WAIT" else "checking")
+            self.motor_line5.text = "Auto restart pending | X cancel"
+            self.motor_line5.color = self.YELLOW
+        else:
+            self.motor_title.text = "MIXING"
+            self.motor_title.color = self.GREEN
+            self.motor_line1.text = "Throttle: {:.0f}%".format(state.mixer_throttle * 100)
+            self.motor_line4.text = "Retries: {}".format(state.mixer_retry_count)
+            self.motor_line5.text = "X = stop mixer"
+            self.motor_line5.color = self.WHITE
 
 
     # ==========================================
