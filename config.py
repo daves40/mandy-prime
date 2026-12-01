@@ -86,3 +86,75 @@ MIXER_RETRY_DELAYS_S = (2.0, 5.0)
 MIXER_RECOVERY_STABLE_S = 0.5
 MIXER_RECOVERY_TIMEOUT_S = 2.0
 MIXER_RECOVERY_SAMPLE_S = 0.1
+
+# ==========================================
+# GRAVIMETRIC FLOUR DISPENSING (M1)
+# ==========================================
+# Prototype tuning values; verify with calibrated load cell and real flour.
+AUGER_ENABLED = False  # Enable integration only after load cell is available.
+AUGER_TARGET_G = 30.0
+AUGER_MAX_TARGET_G = 100.0
+AUGER_TOLERANCE_G = 0.5
+AUGER_FINE_ZONE_G = 5.0
+AUGER_THROTTLE = 1.0  # Forward; verify physical dispensing direction.
+AUGER_COARSE_PULSE_S = 0.6
+AUGER_FINE_PULSE_S = 0.15
+AUGER_SETTLE_S = 0.5
+AUGER_STABLE_TIMEOUT_S = 4.0
+AUGER_MAX_JOB_S = 90.0
+AUGER_MAX_ON_S = 30.0
+AUGER_MAX_PULSES = 60
+AUGER_MIN_ENCODER_COUNTS = 2
+AUGER_STALL_S = 0.5
+AUGER_COUNTS_PER_REV = 1400  # Provisional; not used to calculate flour mass.
+AUGER_NO_FLOW_G = 0.3
+AUGER_NO_FLOW_PULSES = 3
+AUGER_MASS_LOSS_G = 2.0
+AUGER_SUSTAINED_MAX_MA = 180
+AUGER_OVERLOAD_S = 0.25
+AUGER_MAX_RETRIES = 2
+AUGER_RETRY_DELAYS_S = (2.0, 5.0)
+
+# Shared load-cell feedback. Timestamps must use time.monotonic().
+MASS_MAX_AGE_S = 0.5
+MASS_STABLE_SAMPLES = 3
+MASS_STABLE_SPAN_G = 0.3
+
+
+# ==========================================
+# GRAVIMETRIC WATER DISPENSING (M2)
+# ==========================================
+# Soft start passed supervised 3/10/20 s electrical tests.
+# Keep disabled until live mass feedback and physical dispensing are validated.
+PUMP_ENABLED = False
+PUMP_TARGET_G = 30.0
+PUMP_MAX_TARGET_G = 100.0
+# Provisional values, tune from cutoff vs final settled mass trials.
+PUMP_CUTOFF_COMPENSATION_G = 1.0
+PUMP_MAX_DEVIATION_G = 3.0  # Accepted final mass error; no automatic top-up.
+PUMP_THROTTLE = 1.0  # Forward at full speed after ramp; verify direction.
+# Exact commanded ramp from stress_test_ramp_long.py.
+PUMP_RAMP_STEPS = (0.65, 0.75, 0.85, 0.95, 1.0)
+PUMP_RAMP_STEP_S = 0.045
+PUMP_RAMP_MAX_S = 0.35
+# Pump-specific cadence; do not relax the tested 75 ms gap limit.
+# Call update frequently; timing is cooperative, not real-time.
+PUMP_SAMPLE_INTERVAL_S = 0.005
+PUMP_MAX_SAMPLE_GAP_S = 0.075
+PUMP_SETTLE_S = 0.5
+PUMP_STABLE_TIMEOUT_S = 4.0
+PUMP_MAX_JOB_S = 120.0
+PUMP_MAX_ON_S = 40.0
+PUMP_NO_FLOW_G = 0.3
+PUMP_NO_FLOW_ON_S = 5.0  # Continuous energized time without meaningful mass gain.
+PUMP_MASS_LOSS_G = 2.0
+PUMP_SUSTAINED_MAX_MA = 650
+PUMP_OVERLOAD_S = 0.25
+# Only retry undervoltage when motor is already off; never overload/startup.
+PUMP_MAX_RETRIES = 2
+PUMP_RETRY_DELAYS_S = (2.0, 5.0)
+
+# Water-first feeding coordinator (not wired into main yet).
+FEEDING_ENABLED = False
+FEED_WATER_TARGET_G = 30.0
+FEED_FLOUR_PER_WATER = 1.0  # Equal added masses (100% hydration).

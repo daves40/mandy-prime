@@ -83,6 +83,11 @@ class SystemState:
         self.initial_mass_g = None
         self.water_added_g = 0.0
         self.flour_added_g = 0.0
+        self.feeding_status = "IDLE"
+        self.feeding_error = None
+        self.feeding_active = False
+        self.feed_water_target_g = None
+        self.feed_flour_target_g = None
 
         # ==========================================
         # MOTOR STATUS
@@ -100,6 +105,43 @@ class SystemState:
         self.mixer_retry_count = 0
         self.mixer_retry_wait_s = 0.0
         self.mixer_error = None
+
+        # Gravimetric flour job. motor_running reserves the shared motor supply.
+        self.auger_status = "IDLE"
+        self.auger_target_g = None
+        self.auger_baseline_g = None
+        self.auger_added_g = None
+        self.auger_remaining_g = None
+        self.auger_throttle = 0.0
+        self.auger_encoder_count = 0
+        self.auger_rotations = 0.0
+        self.auger_current_ma = None
+        self.auger_bus_v = None
+        self.auger_peak_ma = 0.0
+        self.auger_retry_count = 0
+        self.auger_retry_wait_s = 0.0
+        self.auger_error = None
+        self.auger_mass_confirmed = False
+
+        # Gravimetric water job; shares the motor reservation with M1/M3.
+        self.pump_status = "IDLE"
+        self.pump_target_g = None
+        self.pump_cutoff_g = None
+        self.pump_mass_at_stop_g = None
+        self.pump_residual_g = None
+        self.pump_error_g = None
+        self.pump_on_s = 0.0
+        self.pump_baseline_g = None
+        self.pump_added_g = None
+        self.pump_remaining_g = None
+        self.pump_mass_confirmed = False
+        self.pump_throttle = 0.0
+        self.pump_current_ma = None
+        self.pump_bus_v = None
+        self.pump_peak_ma = 0.0
+        self.pump_retry_count = 0
+        self.pump_retry_wait_s = 0.0
+        self.pump_error = None
 
         # ==========================================
         # SAFETY STATUS
