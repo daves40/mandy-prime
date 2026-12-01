@@ -158,3 +158,17 @@ PUMP_RETRY_DELAYS_S = (2.0, 5.0)
 FEEDING_ENABLED = False
 FEED_WATER_TARGET_G = 30.0
 FEED_FLOUR_PER_WATER = 1.0  # Equal added masses (100% hydration).
+
+# ==========================================
+# AHT20 ENVIRONMENTAL MONITOR (shared I2C)
+# ==========================================
+HYGROMETER_ENABLED = True
+HYGROMETER_I2C_ADDRESS = 0x38
+HYGROMETER_POWERUP_S = 1.0
+HYGROMETER_INTERVAL_S = 2.0
+HYGROMETER_CONVERSION_S = 0.085
+HYGROMETER_POLL_S = 0.01
+HYGROMETER_TIMEOUT_S = 0.35
+HYGROMETER_RETRY_S = 5.0
+HYGROMETER_MAX_AGE_S = 8.0
+HYGROMETER_SERIAL_LOG = True  # Comment-prefixed readings; existing ToF CSV columns unchanged.

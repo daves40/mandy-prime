@@ -36,6 +36,9 @@ class DisplayController:
             scale=2
         )
 
+        self.env_temp = self.create_label("T: -- C", 133, 24, color=self.ORANGE)
+        self.env_rh = self.create_label("RH: -- %", 133, 39, color=self.BLUE)
+
         self.distance = self.create_label(
             "Dist: -- mm", 5, 53
         )
@@ -116,11 +119,25 @@ class DisplayController:
             self.motor_view = False
 
         self.update_height(state)
+        self.update_environment(state)
         self.update_growth(state)
         self.update_prediction(state)
         self.update_model_status(state)
         self.update_sampling_status(state, now)
 
+
+    def update_environment(self, state):
+        if state.hygrometer_valid:
+            self.env_temp.text = "{:.1f}C/{:.0f}F".format(
+                state.temperature_c, state.temperature_c * 1.8 + 32)
+            self.env_rh.text = "RH: {:.1f}%".format(state.humidity_pct)
+            self.env_temp.color = self.ORANGE
+            self.env_rh.color = self.BLUE
+        else:
+            self.env_temp.text = "T: -- C"
+            self.env_rh.text = "RH: " + state.hygrometer_status
+            self.env_temp.color = self.GRAY
+            self.env_rh.color = self.RED if state.hygrometer_status == "ERROR" else self.GRAY
 
     def update_motor(self, state):
         status = state.mixer_status

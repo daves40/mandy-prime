@@ -15,6 +15,7 @@ from core.scheduler import PeriodicTimer
 # Controllers
 from controllers.display_controller import DisplayController
 from controllers.mixer_controller import MixerController
+from controllers.hygrometer_controller import HygrometerController
 
 # Services
 from services.fermentation import Fermentation
@@ -50,6 +51,9 @@ def main():
         start_time
     )
 
+    hygrometer = HygrometerController(hardware.i2c, state, start_time)
+    last_env_status = None
+
     # ==========================================
     # SERVICE INITIALIZATION
     # ==========================================
@@ -78,6 +82,7 @@ def main():
 
     print("# Mandy Prime initialized")
     print("# Fermentation service initialized")
+    print("# ENV fields: elapsed_s,temperature_c,humidity_pct")
 
     if config.CYCLE_MANUAL_CONTROL:
 
@@ -133,6 +138,19 @@ def main():
             new_measurement = False
             if not state.motor_running:
                 new_measurement = sensors.update(now)
+
+            # Cooperative AHT20 polling. The controller does not access I2C
+            # during any reserved motor job (including retries).
+            new_env = hygrometer.update(time.monotonic())
+            if not state.motor_running and not state.feeding_active:
+                if config.HYGROMETER_SERIAL_LOG and new_env:
+                    print("# ENV,{:.2f},{:.2f},{:.2f}".format(
+                        state.last_humidity_update - start_time,
+                        state.temperature_c, state.humidity_pct))
+                if state.hygrometer_status != last_env_status:
+                    print("# AHT20: {}{}".format(state.hygrometer_status,
+                        " - " + state.hygrometer_error if state.hygrometer_error else ""))
+                    last_env_status = state.hygrometer_status
 
             # ----------------------------------
             # FERMENTATION ANALYSIS

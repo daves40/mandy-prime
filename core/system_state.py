@@ -27,6 +27,8 @@ class SystemState:
 
         self.hygrometer_valid = False
         self.last_humidity_update = None
+        self.hygrometer_status = "INITIALIZING"
+        self.hygrometer_error = None
 
         # ==========================================
         # LOAD CELL MEASUREMENTS
