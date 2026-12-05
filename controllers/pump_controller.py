@@ -51,7 +51,17 @@ class PumpController:
         s.pump_bus_v, s.pump_current_ma = bus, current
         s.pump_peak_ma = max(s.pump_peak_ma, current)
         if supply > config.MOTOR_MAX_SUPPLY_V or current < -100:
-            raise RuntimeError("Unsafe supply voltage/current")
+            reason = ("Overvoltage and reverse current" if supply > config.MOTOR_MAX_SUPPLY_V and current < -100
+                      else "Supply overvoltage" if supply > config.MOTOR_MAX_SUPPLY_V
+                      else "Reverse supply current")
+            raise RuntimeError(
+                "{}: supply={:.3f}V (max {:.3f}V), bus={:.3f}V, "
+                "shunt={:.6f}V, current={:.1f}mA (reverse limit -100mA), "
+                "phase={}, throttle={}, on_s={:.3f}".format(
+                    reason, supply, config.MOTOR_MAX_SUPPLY_V, bus, shunt,
+                    current, s.pump_status, s.pump_throttle,
+                    max(0.0, time.monotonic() - self.run_started)
+                    if self.is_running else self.on_total))
         if current >= config.MOTOR_SINGLE_MAX_MA:
             raise RuntimeError("High current {:.0f} mA".format(current))
         if idle and abs(current) >= config.MOTOR_IDLE_MAX_MA:

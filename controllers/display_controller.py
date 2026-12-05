@@ -38,6 +38,7 @@ class DisplayController:
 
         self.env_temp = self.create_label("T: -- C", 133, 24, color=self.ORANGE)
         self.env_rh = self.create_label("RH: -- %", 133, 39, color=self.BLUE)
+        self.mass = self.create_label("Mass: --", 133, 10, color=self.WHITE)
 
         self.distance = self.create_label(
             "Dist: -- mm", 5, 53
@@ -75,6 +76,14 @@ class DisplayController:
         self.motor_line5 = self.create_label("", 5, 118, group=self.motor_screen)
         self.display.root_group = self.screen
         self.motor_view = False
+        self.operating_view = False
+        self.feed_complete_until = 0
+        self.last_feed_status = None
+        self.operating_group = displayio.Group()
+        self.op_title = self.create_label("STANDBY", 5, 21, scale=2, color=self.YELLOW, group=self.operating_group)
+        self.op_line1 = self.create_label("", 5, 58, group=self.operating_group)
+        self.op_line2 = self.create_label("", 5, 82, group=self.operating_group)
+        self.op_line3 = self.create_label("", 5, 112, color=self.GRAY, group=self.operating_group)
 
 
     # ==========================================
@@ -104,7 +113,41 @@ class DisplayController:
     # MAIN DISPLAY UPDATE
     # ==========================================
 
+    def operating_screen(self, title, line1='', line2='', line3=''):
+        self.op_title.scale = 2 if len(title) <= 19 else 1
+        self.op_title.text = title
+        self.op_line1.text = line1[:38]
+        self.op_line2.text = line2[:38]
+        self.op_line3.text = line3[:38]
+        if not self.operating_view:
+            self.display.root_group = self.operating_group
+            self.operating_view = True
+
+    def feed_stage(self, state, stage):
+        # Called before the next motor starts, never during energized sampling.
+        self.last_feed_status = stage
+        if stage == 'WATER':
+            self.operating_screen('FEED: WATER', 'Target: {:.1f} g'.format(state.feed_water_target_g), 'Load cell controls pump', 'Press to stop')
+        elif stage == 'FLOUR':
+            self.operating_screen('FEED: FLOUR', 'Water: {:.1f} g confirmed'.format(state.water_added_g), 'Flour target: {:.1f} g'.format(state.feed_flour_target_g), 'Press to stop')
+        else:
+            self.operating_screen('FEED: MIXING', 'Water: {:.1f} g confirmed'.format(state.water_added_g), 'Flour: {:.1f} g confirmed'.format(state.flour_added_g), 'Press to stop')
+
     def update(self, state, now):
+        if self.operating_view:
+            self.display.root_group = self.screen
+            self.operating_view = False
+            self.motor_view = False
+        if state.fault:
+            self.operating_screen('CHECK MAIN UNIT', str(state.fault)[:38], 'Motors inhibited', 'Inspect before restart')
+            return
+        if state.feeding_status != self.last_feed_status:
+            self.last_feed_status = state.feeding_status
+            if state.feeding_status == 'COMPLETE':
+                self.feed_complete_until = now + 8.0
+        if state.feeding_status == 'COMPLETE' and now < self.feed_complete_until:
+            self.operating_screen('FEED COMPLETE', 'Water: {:.1f} g'.format(state.water_added_g), 'Flour: {:.1f} g'.format(state.flour_added_g), 'Starter settling')
+            return
 
         status = state.mixer_status
         show_motor = status in ("RUNNING", "RETRY WAIT", "RECOVERY CHECK", "FAULT", "STOP FAILED")
@@ -120,6 +163,7 @@ class DisplayController:
 
         self.update_height(state)
         self.update_environment(state)
+        self.mass.text = "Mass: {:.1f}g".format(state.mass_g) if state.load_cell_valid else "Mass: --"
         self.update_growth(state)
         self.update_prediction(state)
         self.update_model_status(state)

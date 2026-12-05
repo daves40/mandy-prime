@@ -35,6 +35,9 @@ class SystemState:
         # ==========================================
 
         self.mass_g = None
+        self.load_cell_raw = None
+        self.load_cell_status = "INITIALIZING"
+        self.load_cell_error = None
 
         self.load_cell_valid = False
         self.last_mass_update = None

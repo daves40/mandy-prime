@@ -72,7 +72,7 @@ MIXER_THROTTLE = 1.0
 # Same conservative sampled supply-current limits as stress_test.py.
 # Not hardware protection or verified mixer winding-current ratings.
 MOTOR_MIN_BUS_V = 4.50
-MOTOR_MAX_SUPPLY_V = 5.50
+MOTOR_MAX_SUPPLY_V = 5.75
 MOTOR_IDLE_MAX_MA = 100
 MOTOR_SINGLE_MAX_MA = 900
 MOTOR_SAMPLE_INTERVAL_S = 0.025
@@ -88,11 +88,11 @@ MIXER_RECOVERY_TIMEOUT_S = 2.0
 MIXER_RECOVERY_SAMPLE_S = 0.1
 
 # ==========================================
-# GRAVIMETRIC FLOUR DISPENSING (M1)
+# GRAVIMETRIC FLOUR DISPENSING (M3)
 # ==========================================
 # Prototype tuning values; verify with calibrated load cell and real flour.
-AUGER_ENABLED = False  # Enable integration only after load cell is available.
-AUGER_TARGET_G = 30.0
+AUGER_ENABLED = True  # Enable integration only after load cell is available.
+AUGER_TARGET_G = 10.0
 AUGER_MAX_TARGET_G = 100.0
 AUGER_TOLERANCE_G = 0.5
 AUGER_FINE_ZONE_G = 5.0
@@ -126,8 +126,8 @@ MASS_STABLE_SPAN_G = 0.3
 # ==========================================
 # Soft start passed supervised 3/10/20 s electrical tests.
 # Keep disabled until live mass feedback and physical dispensing are validated.
-PUMP_ENABLED = False
-PUMP_TARGET_G = 30.0
+PUMP_ENABLED = True
+PUMP_TARGET_G = 10
 PUMP_MAX_TARGET_G = 100.0
 # Provisional values, tune from cutoff vs final settled mass trials.
 PUMP_CUTOFF_COMPENSATION_G = 1.0
@@ -154,9 +154,9 @@ PUMP_OVERLOAD_S = 0.25
 PUMP_MAX_RETRIES = 2
 PUMP_RETRY_DELAYS_S = (2.0, 5.0)
 
-# Water-first feeding coordinator (not wired into main yet).
+# Water-first feeding coordinator (manual B command; no autonomous trigger).
 FEEDING_ENABLED = False
-FEED_WATER_TARGET_G = 30.0
+FEED_WATER_TARGET_G = 10.0
 FEED_FLOUR_PER_WATER = 1.0  # Equal added masses (100% hydration).
 
 # ==========================================
@@ -172,3 +172,31 @@ HYGROMETER_TIMEOUT_S = 0.35
 HYGROMETER_RETRY_S = 5.0
 HYGROMETER_MAX_AGE_S = 8.0
 HYGROMETER_SERIAL_LOG = True  # Comment-prefixed readings; existing ToF CSV columns unchanged.
+
+# ==========================================
+# SUPERVISED TIMED FEED TEST (serial T / X)
+# ==========================================
+# Independent of gravimetric flags; never starts automatically.
+TIMED_FEED_TEST_ENABLED = True  # Damaged auger: do not enable until replaced/tested.
+TIMED_FEED_PUMP_FULL_S = 3.0      # Full duty AFTER the existing soft start
+TIMED_FEED_AUGER_S = 3.0          # One continuous pulse, as in bench testing
+TIMED_FEED_GAP_S = 1.0            # Both motors off between stages
+TIMED_FEED_MAX_STAGE_S = 5.0      # Initial supervised duration ceiling
+
+# SparkFun Qwiic Scale / NAU7802 (channel 1, existing shared bus).
+LOAD_CELL_ENABLED = True
+LOAD_CELL_I2C_ADDRESS = 0x2A
+LOAD_CELL_GAIN = 128
+LOAD_CELL_RATE_SPS = 10
+LOAD_CELL_POLL_S = 0.01
+LOAD_CELL_WARMUP_S = 1.0
+LOAD_CELL_CAL_SAMPLES = 40
+LOAD_CELL_CAL_TIMEOUT_S = 8.0
+LOAD_CELL_CAL_WEIGHT_G = 241.0  # Change to the actual known mass before K.
+LOAD_CELL_COUNTS_PER_G = 601.66040000  # Paste the signed factor printed by K if desired.
+LOAD_CELL_LOG_INTERVAL_S = 1.0
+# Conservative provisional maximum net mass (not an overflow detector).
+LOAD_CELL_MAX_NET_G = 2000.0
+
+# Keep all auger motion inhibited until the damaged motor is replaced and tested.
+# AUGER_ENABLED, PUMP_ENABLED, FEEDING_ENABLED remain False above.

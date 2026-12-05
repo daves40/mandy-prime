@@ -1,4 +1,4 @@
-"""M1 gravimetric dispensing. No blocking sleeps; encoder is diagnostic only.
+"""M3 gravimetric dispensing. No blocking sleeps; two-wire DC motor, mass feedback.
 
 Call update frequently, keep load-cell sampling active, and stop in finally.
 Software protection is not a substitute for hardware current limiting.
@@ -14,8 +14,8 @@ class LowBusError(RuntimeError):
 
 
 class AugerController:
-    def __init__(self, motor, encoder, ina, state):
-        self.motor, self.encoder, self.ina, self.state = motor, encoder, ina, state
+    def __init__(self, motor, ina, state):
+        self.motor, self.ina, self.state = motor, ina, state
         self.stable = StableMass()
         self.motor.throttle = None
         self.is_running = False
@@ -27,14 +27,10 @@ class AugerController:
         self.no_flow = 0
         self.previous_mass = None
         self.flow_reference = None
-        self.origin = 0
         self.phase_deadline = 0.0
         self.retry_at = 0.0
         self.pulse_started = 0.0
-        self.pulse_origin = 0
-        self.last_count = 0
-        self.last_motion = 0.0
-        self.require_motion = False
+        self.require_flow = False
 
     @property
     def is_busy(self):
@@ -116,6 +112,9 @@ class AugerController:
         print("# Auger retry", s.auger_retry_count, str(error))
 
     def start(self, target_g=None):
+        if not config.AUGER_ENABLED:
+            print("# Auger disabled")
+            return False
         s = self.state
         if self.is_busy or s.motor_running or s.fault is not None or s.tof_sampling:
             return False
@@ -140,8 +139,8 @@ class AugerController:
         s.auger_peak_ma = 0.0
         s.auger_retry_count = 0
         s.auger_retry_wait_s = 0.0
-        s.auger_encoder_count = 0
-        s.auger_rotations = 0.0
+        s.auger_encoder_count = None
+        s.auger_rotations = None
         s.flour_added_g = 0.0
         self.started = now
         self.on_total = 0.0
@@ -149,9 +148,8 @@ class AugerController:
         self.no_flow = 0
         self.previous_mass = None
         self.flow_reference = None
-        self.require_motion = False
+        self.require_flow = False
         try:
-            self.origin = self.encoder.position
             self._power(idle=True)
             self._weigh("TARING")
         except LowBusError as error:
@@ -179,12 +177,6 @@ class AugerController:
             s.flour_added_g = max(0.0, added)
         return added
 
-    def _position(self):
-        count = self.encoder.position
-        self.state.auger_encoder_count = count - self.origin
-        self.state.auger_rotations = abs(count - self.origin) / config.AUGER_COUNTS_PER_REV
-        return count
-
     def _start_pulse(self):
         s = self.state
         if self.pulses >= config.AUGER_MAX_PULSES or self.on_total >= config.AUGER_MAX_ON_S:
@@ -196,14 +188,11 @@ class AugerController:
         fine = s.auger_remaining_g <= config.AUGER_FINE_ZONE_G
         duration = config.AUGER_FINE_PULSE_S if fine else config.AUGER_COARSE_PULSE_S
         duration = min(duration, config.AUGER_MAX_ON_S - self.on_total)
-        self.pulse_origin = self._position()
-        self.last_count = self.pulse_origin
         self.pulse_started = time.monotonic()
-        self.last_motion = self.pulse_started
         self.last_power = self.pulse_started
         self.phase_deadline = self.pulse_started + duration
         self.is_running = True  # Mark before write for failure cleanup.
-        self.require_motion = True
+        self.require_flow = True
         self.pulses += 1
         self.over_since = None
         s.auger_status = "FINE" if fine else "COARSE"
@@ -223,15 +212,13 @@ class AugerController:
         # A large mass decrease indicates disturbed weighing or removed jar.
         if added < -config.AUGER_MASS_LOSS_G or value < self.previous_mass - config.AUGER_MASS_LOSS_G:
             raise RuntimeError("Mass decreased unexpectedly")
-        if self.require_motion:
-            if abs(self._position() - self.pulse_origin) < config.AUGER_MIN_ENCODER_COUNTS:
-                raise RuntimeError("Auger encoder did not move")
+        if self.require_flow:
             if value - self.flow_reference < config.AUGER_NO_FLOW_G:
                 self.no_flow += 1
             else:
                 self.no_flow = 0
                 self.flow_reference = value
-            self.require_motion = False
+            self.require_flow = False
         self.previous_mass = value
         if added > s.auger_target_g + config.AUGER_TOLERANCE_G:
             raise RuntimeError("Flour target overshot: {:.2f} g".format(added))
@@ -239,7 +226,7 @@ class AugerController:
             self.stop("COMPLETE")
             return
         if self.no_flow >= config.AUGER_NO_FLOW_PULSES:
-            raise RuntimeError("Auger turns but no flour dispensed")
+            raise RuntimeError("No flour dispensed; inspect hopper and auger")
         self._start_pulse()
 
     def update(self, now):
@@ -254,7 +241,6 @@ class AugerController:
                 raise RuntimeError("Dispensing job timeout")
             # Never allow stale mass data to leave an energized motor running.
             value, stamp = read_mass(s, now)
-            self._position()
             if self.is_running:
                 if now - self.last_power > config.MOTOR_MAX_SAMPLE_GAP_S:
                     raise RuntimeError("Auger monitoring delayed")
@@ -265,11 +251,6 @@ class AugerController:
                         raise RuntimeError("Auger monitoring delayed")
                     self.last_power = sampled
                     now = sampled
-                count = self.encoder.position
-                if count != self.last_count:
-                    self.last_count, self.last_motion = count, now
-                if now - self.last_motion >= config.AUGER_STALL_S:
-                    raise RuntimeError("Auger encoder stall")
                 added = self._record_mass(value, False)
                 if added < -config.AUGER_MASS_LOSS_G or value < self.previous_mass - config.AUGER_MASS_LOSS_G:
                     raise RuntimeError("Mass decreased unexpectedly")
@@ -294,9 +275,7 @@ class AugerController:
                 self._settled(stable)
         except LowBusError as error:
             # Motor remains off; preserve the original tare and reweigh before restart.
-            # An interrupted pulse shorter than the stall window cannot prove a jam.
-            if self.is_running and now - self.pulse_started < config.AUGER_STALL_S:
-                self.require_motion = False
+            # Reweigh interrupted pulses before restarting; retain no-flow checks.
             self._retry(error)
         except Exception as error:
             self._fault(error)

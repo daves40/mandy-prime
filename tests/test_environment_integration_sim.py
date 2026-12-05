@@ -1,5 +1,6 @@
 """Host-side smoke tests of the actual main and display code with hardware stubs."""
 import contextlib
+import config
 import importlib.util
 import io
 from pathlib import Path
@@ -124,7 +125,7 @@ class TestEnvironmentIntegration(unittest.TestCase):
             'services.fermentation': module('services.fermentation', Fermentation=Service),
             'services.cycle_manager': module('services.cycle_manager', CycleManager=Service),
         }
-        with patch.dict(sys.modules, stubs):
+        with patch.dict(sys.modules, stubs), patch.object(config, "STANDALONE_BUTTON_ENABLED", False, create=True):
             main = load_source('main_smoke', 'main.py')
             main.time = types.SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep)
             out = io.StringIO()

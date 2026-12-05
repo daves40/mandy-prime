@@ -1,4 +1,4 @@
-"""Non-blocking M3 mixing with bounded undervoltage retries.
+"""Non-blocking M1 mixing with bounded undervoltage retries.
 
 Software monitoring is not hardware current limiting.
 """
@@ -202,6 +202,11 @@ class MixerController:
             self._attempt_start()
 
     def update(self, now, force=False):
+        if self.state.mixer_status == "STOP FAILED":
+            return
+        if self.is_busy and self.state.fault is not None:
+            self._latch(self.state.fault)
+            return
         if self.state.mixer_status in ("RETRY WAIT", "RECOVERY CHECK"):
             self._recover(now)
             return

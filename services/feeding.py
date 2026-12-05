@@ -1,8 +1,7 @@
-"""Water-first feeding coordinator. Not connected to main or hardware yet.
+"""Water-first feeding coordinator. Main owns the exclusive motor scheduler.
 
-The future main loop must call this instead of updating the three motor
-controllers separately during a feed; keep weighing active and inhibit manual
-motor commands, ToF batches and taring while feeding_active is true.
+Main calls this instead of updating the three motor controllers separately
+during a feed; weighing stays active while other tasks are suspended.
 """
 import math
 import config
@@ -16,6 +15,7 @@ class FeedingService:
         self.pump, self.auger, self.mixer = pump, auger, mixer
         self.active = None
         self.ratio = None
+        self.stage_display = None
 
     @property
     def is_busy(self):
@@ -55,6 +55,8 @@ class FeedingService:
         s.flour_added_g = 0.0
         self.active = self.pump
         try:
+            if self.stage_display is not None:
+                self.stage_display(s, "WATER")
             if not self.pump.start(target_g=target):
                 self._fail("Pump start rejected")
         except Exception as error:
@@ -109,6 +111,8 @@ class FeedingService:
                 s.feed_flour_target_g = flour
                 self.active = self.auger
                 s.feeding_status = "FLOUR"
+                if self.stage_display is not None:
+                    self.stage_display(s, "FLOUR")
                 if not self.auger.start(target_g=flour):
                     raise RuntimeError("Auger start rejected")
             elif s.feeding_status == "FLOUR":
@@ -118,6 +122,8 @@ class FeedingService:
                     raise RuntimeError("Flour not successfully confirmed")
                 self.active = self.mixer
                 s.feeding_status = "MIXING"
+                if self.stage_display is not None:
+                    self.stage_display(s, "MIXING")
                 if not self.mixer.start():
                     raise RuntimeError("Mixer start rejected")
             elif s.feeding_status == "MIXING":
