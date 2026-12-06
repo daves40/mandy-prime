@@ -23,3 +23,14 @@ secrets.py
 sd/
 logs/
 data/
+
+# Additional local development artifacts
+.mandy-device
+*.zip
+*.log
+.pytest_cache/
+.coverage
+.coverage.*
+venv/
+*.pyo
+.env.*

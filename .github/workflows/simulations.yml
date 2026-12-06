@@ -1,0 +1,44 @@
+name: Firmware simulations
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulations:
+    name: ${{ matrix.firmware }} simulations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [controller, remote_display]
+    defaults:
+      run:
+        working-directory: ${{ matrix.firmware }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run desktop simulations
+        run: python -m unittest discover -s tests -v
+
+  protocol:
+    name: Shared protocol compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Compare both firmware copies
+        run: |
+          diff -u controller/core/telemetry_protocol.py remote_display/core/telemetry_protocol.py
+          diff -u controller/core/wireless_settings.py remote_display/core/wireless_settings.py
