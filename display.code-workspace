@@ -1,0 +1,15 @@
+{
+    "folders": [
+        {
+            "name": "Mandy Prime \u2014 Display",
+            "path": "remote_display"
+        }
+    ],
+    "settings": {
+        "files.exclude": {
+            "**/._*": true,
+            "**/__pycache__": true,
+            "**/.DS_Store": true
+        }
+    }
+}

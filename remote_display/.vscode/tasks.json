@@ -1,0 +1,87 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Display: Connect serial",
+            "type": "process",
+            "command": "/bin/bash",
+            "args": [
+                "${workspaceFolder}/../scripts/connect_serial.sh",
+                "display",
+                "${workspaceFolder}"
+            ],
+            "problemMatcher": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true,
+                "clear": true
+            },
+            "runOptions": {
+                "runOn": "folderOpen",
+                "instanceLimit": 1
+            }
+        },
+        {
+            "label": "Display: Run simulation tests",
+            "type": "process",
+            "command": "python3",
+            "args": [
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true,
+                "clear": true
+            }
+        },
+        {
+            "label": "Display: Deploy firmware",
+            "type": "process",
+            "command": "/bin/bash",
+            "args": [
+                "${workspaceFolder}/../scripts/deploy_device.sh",
+                "display",
+                "${input:targetDrive}"
+            ],
+            "problemMatcher": [],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "focus": true,
+                "clear": true
+            }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "targetDrive",
+            "type": "promptString",
+            "description": "Path of the confirmed display CIRCUITPY drive (role marker required)",
+            "default": "/Volumes/CIRCUITPY"
+        }
+    ]
+}
